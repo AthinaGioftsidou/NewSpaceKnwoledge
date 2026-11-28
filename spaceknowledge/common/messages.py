@@ -4,8 +4,12 @@ from dataclasses import dataclass
 
 from spaceknowledge.common.refusal import Refusal
 
-# What a WorldEvent can report, and how it is told to the other players.
-EVENT_VERBS = {"drop": "dropped", "pick": "picked up"}
+# What a WorldEvent can report: drops, picks and mining are news for the
+# players in the same place; a finished mission is news for everybody.
+EVENT_ACTIONS = ("drop", "pick", "mine", "mission")
+
+# The place of an event that every player sees, wherever they are.
+EVERYWHERE = "*"
 
 
 class Request:
@@ -96,6 +100,7 @@ class WorldEvent:
     player_id: str
     action: str
     item_name: str
+    amount: int = 1
 
     def __post_init__(self) -> None:
         if isinstance(self.seq, bool) or not isinstance(self.seq, int) or self.seq < 1:
@@ -104,12 +109,21 @@ class WorldEvent:
                              ("item_name", self.item_name)):
             if not isinstance(value, str) or not value:
                 raise ValueError(f"{label} must not be empty")
-        if self.action not in EVENT_VERBS:
-            raise ValueError(f"action must be one of: {', '.join(EVENT_VERBS)}")
+        if self.action not in EVENT_ACTIONS:
+            raise ValueError(f"action must be one of: {', '.join(EVENT_ACTIONS)}")
+        if isinstance(self.amount, bool) or not isinstance(self.amount, int) or self.amount < 1:
+            raise ValueError("amount must be a whole number of at least 1")
 
     def describe(self) -> str:
         """The sentence the other players see, e.g. "ada dropped a torch"."""
-        return f"{self.player_id} {EVENT_VERBS[self.action]} a {self.item_name}"
+        if self.action == "drop":
+            return f"{self.player_id} dropped a {self.item_name}"
+        if self.action == "pick":
+            return f"{self.player_id} picked up a {self.item_name}"
+        if self.action == "mine":
+            return f"{self.player_id} mined {self.amount} {self.item_name}"
+        return (f"{self.player_id} completed the mission {self.item_name}: "
+                "a new route is open for everybody")
 
 
 @dataclass(frozen=True)

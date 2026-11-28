@@ -3,7 +3,7 @@
 import time
 
 from spaceknowledge.common.item_cycle import PICK, ItemCycle
-from spaceknowledge.common.messages import ItemInfo, Request, Response, WorldEvent
+from spaceknowledge.common.messages import EVERYWHERE, ItemInfo, Request, Response, WorldEvent
 from spaceknowledge.common.refusal import Refusal
 from spaceknowledge.universe.deposits import Deposits
 from spaceknowledge.universe.missions import COMPLETE, Mission, MissionBook, MissionError
@@ -41,8 +41,8 @@ class Universe:
     State is loaded from the repository at start and saved after every request
     it decides, so a restart picks up where it stopped.
 
-    It is also the SUBJECT of the Observer pattern: every drop and pick it
-    decides is sent to each subscribed WorldObserver. Its own EventFeed is
+    It is also the SUBJECT of the Observer pattern: every drop, pick, mining
+    and finished mission it decides is sent to each subscribed WorldObserver. Its own EventFeed is
     always subscribed, and answers the "news" question. Events are numbered
     from the time the Universe starts (in milliseconds), so a number is never
     reused after a restart; `first_event` fixes the first number for tests.
@@ -115,7 +115,7 @@ class Universe:
         self._save()
 
     def subscribe(self, observer: WorldObserver) -> None:
-        """Start telling `observer` about every drop and pick."""
+        """Start telling `observer` about every drop, pick, mining and mission."""
         if not isinstance(observer, WorldObserver):
             raise TypeError(f"observer must be a WorldObserver, not {type(observer).__name__}")
         if observer not in self._observers:
@@ -126,9 +126,11 @@ class Universe:
         if observer in self._observers:
             self._observers.remove(observer)
 
-    def _publish(self, place: str, player_id: str, action: str, item_name: str) -> None:
+    def _publish(
+        self, place: str, player_id: str, action: str, item_name: str, amount: int = 1
+    ) -> None:
         """Number the event and tell every observer about it."""
-        event = WorldEvent(self._next_event, place, player_id, action, item_name)
+        event = WorldEvent(self._next_event, place, player_id, action, item_name, amount)
         self._next_event += 1
         for observer in list(self._observers):
             observer.notify(event)
@@ -345,11 +347,12 @@ class Universe:
                 f"and you asked for {request.amount}",
                 f"ask for {left} or fewer",
             )
-        self._deposits.remove(destination.destination_id, request.item_id, request.amount)
-        # The Universe saw the mining itself, so it counts it for the mission.
         self._missions.record_mining(
             destination.destination_id, request.item_id, request.amount
         )
+        self._deposits.remove(destination.destination_id, request.item_id, request.amount)
+        self._publish(destination.destination_id, request.player_id, "mine",
+                      request.item_id, request.amount)
         return Response(request.op_id)
 
     def _mission_info(self, mission: Mission) -> ItemInfo:
@@ -386,6 +389,8 @@ class Universe:
         if not correct:
             return self._refuse(request, "that is not the answer", f"think again: {mission.hint}")
         self._open_way(mission)
+        # A new route is open for everybody, so everybody hears about it.
+        self._publish(EVERYWHERE, request.player_id, "mission", mission.title)
         return Response(request.op_id, items=(self._mission_info(mission),))
 
     def _open_way(self, mission: Mission) -> None:

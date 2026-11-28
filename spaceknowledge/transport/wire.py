@@ -114,8 +114,8 @@ def response_to_wire(response: Response) -> dict[str, Any]:
         body["latest"] = response.latest
     if response.events:
         body["events"] = [
-            {"seq": e.seq, "place": e.place, "player_id": e.player_id,
-             "action": e.action, "item_name": e.item_name}
+                {"seq": e.seq, "place": e.place, "player_id": e.player_id,
+             "action": e.action, "item_name": e.item_name, "amount": e.amount}
             for e in response.events
         ]
     return body
@@ -132,16 +132,19 @@ def _item_from_wire(raw: Any) -> ItemInfo:
 
 def _event_from_wire(raw: Any) -> WorldEvent:
     raw = _object(raw, "an event")
-    _check_fields(raw, "an event", {"seq", "place", "player_id", "action", "item_name"}, set())
-    seq = raw["seq"]
-    if isinstance(seq, bool) or not isinstance(seq, int) or seq < 1:
-        raise WireError("an event needs seq as a whole number of at least 1")
+    _check_fields(raw, "an event",
+                  {"seq", "place", "player_id", "action", "item_name", "amount"}, set())
+    for key in ("seq", "amount"):
+        number = raw[key]
+        if isinstance(number, bool) or not isinstance(number, int) or number < 1:
+            raise WireError(f"an event needs {key} as a whole number of at least 1")
     return WorldEvent(
-        seq,
+        raw["seq"],
         text_field(raw, "place", "an event"),
         text_field(raw, "player_id", "an event"),
         text_field(raw, "action", "an event"),
         text_field(raw, "item_name", "an event"),
+        raw["amount"],
     )
 
 

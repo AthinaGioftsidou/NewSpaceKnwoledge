@@ -116,6 +116,33 @@ class TestTheUniverseAsSubject(unittest.TestCase):
         self.ask("bob", "news", "0")
         self.assertEqual(before, self.universe.answer_count())
 
+    def test_mining_is_news_for_the_players_in_the_same_place(self):
+        start = self.ask("bob", "news", "0").latest
+        self.universe.handle(Request("op-m1", "mine", "ada", "iron", 5))
+        news = self.ask("bob", "news", str(start))
+        self.assertEqual(["ada mined 5 iron"], [e.describe() for e in news.events])
+
+    def test_a_refused_mining_is_no_news(self):
+        self.universe.handle(Request("op-m1", "mine", "ada", "gold", 1))   # no gold on Earth
+        self.assertEqual([], self.recorder.heard)
+
+    def test_a_finished_mission_is_news_for_everybody_everywhere(self):
+        self.universe.place_player("bob", "moon")                         # far away
+        start = self.ask("bob", "news", "0").latest
+        self.universe.handle(Request("op-m1", "mine", "ada", "iron", 20))
+        self.ask("ada", "answer", "rust")
+        news = self.ask("bob", "news", str(start))
+        self.assertEqual(["ada completed the mission Upgrade the ship: "
+                          "a new route is open for everybody"],
+                         [e.describe() for e in news.events])            # not the mining on Earth
+        self.assertNotIn("completed", " ".join(e.describe() for e in
+                                               self.ask("ada", "news", str(start)).events))
+
+    def test_a_wrong_answer_is_no_news(self):
+        self.universe.handle(Request("op-m1", "mine", "ada", "iron", 20))
+        self.ask("ada", "answer", "copper")
+        self.assertEqual(["ada mined 20 iron"], self.recorder.heard)
+
 
 if __name__ == "__main__":
     unittest.main()

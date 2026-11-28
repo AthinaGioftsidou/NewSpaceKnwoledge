@@ -32,12 +32,18 @@ class TestMessages(unittest.TestCase):
                          WorldEvent(1, "earth", "ada", "drop", "torch").describe())
         self.assertEqual("bob picked up a torch",
                          WorldEvent(2, "earth", "bob", "pick", "torch").describe())
+        self.assertEqual("eve mined 5 iron",
+                         WorldEvent(3, "earth", "eve", "mine", "iron", 5).describe())
+        self.assertEqual("ada completed the mission Upgrade the ship: "
+                         "a new route is open for everybody",
+                         WorldEvent(4, "*", "ada", "mission", "Upgrade the ship").describe())
 
     def test_a_bad_world_event_cannot_be_made(self):
         for args in ((0, "earth", "ada", "drop", "torch"),       # numbers start at 1
                      (True, "earth", "ada", "drop", "torch"),    # true is not a number
                      (1, "", "ada", "drop", "torch"),
-                     (1, "earth", "ada", "dance", "torch")):     # not something to report
+                     (1, "earth", "ada", "dance", "torch"),      # not something to report
+                     (1, "earth", "ada", "mine", "iron", 0)):    # mining nothing is no news
             with self.subTest(args=args):
                 with self.assertRaises(ValueError):
                     WorldEvent(*args)
