@@ -49,7 +49,7 @@ class TestFront(unittest.TestCase):
         start = self.front.news(bob, 0).latest
         self.front.command(ada, "drop torch")
         news = self.front.news(bob, start)
-        self.assertEqual(["ada dropped a torch"], [event.describe() for event in news.events])
+        self.assertEqual(["ada dropped a torch on Earth"], [event.describe() for event in news.events])
         self.assertEqual((), self.front.news(ada, start).events)    # not your own
 
     def test_news_needs_a_token(self):

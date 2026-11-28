@@ -49,7 +49,7 @@ class TestConsole(unittest.TestCase):
                 self.front.command(ada, "drop torch")      # ada drops while bob is playing
             return line
         run_client(self.client, read, read, self.shown.append)
-        self.assertIn("  * ada dropped a torch", self.shown)
+        self.assertIn("  * ada dropped a torch on Earth", self.shown)
 
     def test_an_unknown_menu_choice_is_explained(self):
         self.play("dance")

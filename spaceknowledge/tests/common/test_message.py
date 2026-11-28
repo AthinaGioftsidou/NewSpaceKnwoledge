@@ -27,16 +27,22 @@ class TestMessages(unittest.TestCase):
         with self.assertRaises(ValueError):
             Response("op1", refusal, (ItemInfo("t1", "torch", "a torch"),))
 
-    def test_a_world_event_tells_what_happened(self):
-        self.assertEqual("ada dropped a torch",
-                         WorldEvent(1, "earth", "ada", "drop", "torch").describe())
-        self.assertEqual("bob picked up a torch",
-                         WorldEvent(2, "earth", "bob", "pick", "torch").describe())
-        self.assertEqual("eve mined 5 iron",
-                         WorldEvent(3, "earth", "eve", "mine", "iron", 5).describe())
-        self.assertEqual("ada completed the mission Upgrade the ship: "
-                         "a new route is open for everybody",
-                         WorldEvent(4, "*", "ada", "mission", "Upgrade the ship").describe())
+    def test_a_world_event_tells_what_happened_and_where(self):
+        said = {
+            "ada dropped a torch on Earth": ("drop", "torch", 1),
+            "bob picked up a torch on Earth": ("pick", "torch", 1),
+            "eve mined 5 iron on Earth": ("mine", "iron", 5),
+            "max flew from Mars to Earth": ("fly", "Mars", 1),
+            "zoe finished gathering for the mission Upgrade the ship: "
+            "type mission to see its question": ("ready", "Upgrade the ship", 1),
+            "ada completed the mission Upgrade the ship: "
+            "a new route is open for everybody": ("mission", "Upgrade the ship", 1),
+        }
+        for seq, (sentence, (action, name, amount)) in enumerate(said.items(), start=1):
+            player = sentence.split()[0]
+            with self.subTest(action=action):
+                event = WorldEvent(seq, "Earth", player, action, name, amount)
+                self.assertEqual(sentence, event.describe())
 
     def test_a_bad_world_event_cannot_be_made(self):
         for args in ((0, "earth", "ada", "drop", "torch"),       # numbers start at 1

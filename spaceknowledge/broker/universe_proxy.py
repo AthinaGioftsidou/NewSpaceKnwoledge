@@ -62,7 +62,8 @@ class UniverseProxy:
         response = self._channel.send(Request(self._next_op_id(), "news", player_id, str(since)))
         if not response.ok:
             return response.refusal  # type: ignore[return-value]
-        return News(response.events, response.latest)
+        mission = response.items[0] if len(response.items) == 1 else None
+        return News(response.events, response.latest, mission)
 
     def pick(self, proxy: ItemProxy, player_id: str) -> Refusal | None:
         """Put the proxy in flight, then send the pick through the Broker's

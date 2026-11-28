@@ -58,11 +58,11 @@ class TestRuntime(unittest.TestCase):
         _, seen = bob.news(bob_token, 0)
         self.assertEqual("You drop the torch.", ada.command(ada_token, "drop torch"))
         texts, seen = bob.news(bob_token, seen)
-        self.assertEqual(["ada dropped a torch"], texts)            # the pop-up, across Brokers
+        self.assertEqual(["ada dropped a torch on Earth"], texts)            # the pop-up, across Brokers
         self.assertIn("torch", bob.command(bob_token, "look"))
         self.assertEqual("You pick up the torch.", bob.command(bob_token, "pick torch"))
         texts, _ = ada.news(ada_token, 0)
-        self.assertIn("bob picked up a torch", texts)
+        self.assertIn("bob picked up a torch on Earth", texts)
         self.assertEqual("You are carrying: torch, torch", bob.command(bob_token, "inventory"))
 
     def test_the_admin_logs_in_with_the_mailbox_code_and_sees_the_numbers(self):

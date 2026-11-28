@@ -75,7 +75,7 @@ class TestBrokerWeb(unittest.TestCase):
         call(self.web, "POST", "/command", {"line": "drop torch"}, token=ada)
         status, body, _ = call(self.web, "POST", "/news", {"since": latest}, token=bob)
         self.assertEqual(200, status)
-        self.assertEqual(["ada dropped a torch"], [event["text"] for event in body["events"]])
+        self.assertEqual(["ada dropped a torch on Earth"], [event["text"] for event in body["events"]])
         self.assertGreater(body["latest"], latest)
 
     def test_news_is_checked_like_every_other_request(self):

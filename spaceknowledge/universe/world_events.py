@@ -1,8 +1,9 @@
 """OBSERVER. The Universe tells whoever is watching what players do.
 
 The Universe is the SUBJECT: it keeps a list of observers and calls `notify`
-on each of them after every successful drop, pick, mining and finished
-mission. It does not know what an observer does with the news.
+on each of them after every successful drop, pick, mining, flight, mission
+ready for its question, and finished mission. It does not know what an
+observer does with the news.
 
 Two observers exist:
     EventFeed     keeps the newest events, so the Brokers can ask for them
@@ -17,7 +18,7 @@ import logging
 from abc import ABC, abstractmethod
 from collections import deque
 
-from spaceknowledge.common.messages import EVERYWHERE, WorldEvent
+from spaceknowledge.common.messages import WorldEvent
 
 log = logging.getLogger(__name__)
 log.addHandler(logging.NullHandler())
@@ -52,13 +53,11 @@ class EventFeed(WorldObserver):
             raise TypeError(f"event must be a WorldEvent, not {type(event).__name__}")
         self._events.append(event)
 
-    def since(self, seq: int, place: str, viewer: str) -> tuple[WorldEvent, ...]:
-        """The events in `place` (or EVERYWHERE) numbered after `seq`, except
-        the viewer's own, oldest first and at most MAX_EVENTS_PER_ANSWER of the
-        newest."""
+    def since(self, seq: int, viewer: str) -> tuple[WorldEvent, ...]:
+        """The events numbered after `seq`, except the viewer's own, oldest
+        first and at most MAX_EVENTS_PER_ANSWER of the newest."""
         seen = [event for event in self._events
-                if event.seq > seq and event.place in (place, EVERYWHERE)
-                and event.player_id != viewer]
+                if event.seq > seq and event.player_id != viewer]
         return tuple(seen[-MAX_EVENTS_PER_ANSWER:])
 
     def count(self) -> int:

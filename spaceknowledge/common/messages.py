@@ -4,12 +4,9 @@ from dataclasses import dataclass
 
 from spaceknowledge.common.refusal import Refusal
 
-# What a WorldEvent can report: drops, picks and mining are news for the
-# players in the same place; a finished mission is news for everybody.
-EVENT_ACTIONS = ("drop", "pick", "mine", "mission")
-
-# The place of an event that every player sees, wherever they are.
-EVERYWHERE = "*"
+# What a WorldEvent can report. Every player sees every event, wherever they
+# are (except their own), so the sentence always says where it happened.
+EVENT_ACTIONS = ("drop", "pick", "mine", "fly", "ready", "mission")
 
 
 class Request:
@@ -92,8 +89,12 @@ class ItemInfo:
 
 @dataclass(frozen=True)
 class WorldEvent:
-    """Something one player did that the others in the same place can see.
-    Plain data, numbered in the order it happened. Read-only."""
+    """Something one player did that the other players can see. `place` is
+    the name of the place, as players see it ("The Moon"). Plain data,
+    numbered in the order it happened. Read-only.
+
+    For "fly", `item_name` is where the player came from and `place` where
+    they arrived. For "ready" and "mission", `item_name` is the mission's title."""
 
     seq: int
     place: str
@@ -113,27 +114,35 @@ class WorldEvent:
             raise ValueError(f"action must be one of: {', '.join(EVENT_ACTIONS)}")
         if isinstance(self.amount, bool) or not isinstance(self.amount, int) or self.amount < 1:
             raise ValueError("amount must be a whole number of at least 1")
-
+        
     def describe(self) -> str:
-        """The sentence the other players see, e.g. "ada dropped a torch"."""
+        """The sentence the other players see, e.g. "ada dropped a torch on Earth"."""
+        who = self.player_id
         if self.action == "drop":
-            return f"{self.player_id} dropped a {self.item_name}"
+            return f"{who} dropped a {self.item_name} on {self.place}"
         if self.action == "pick":
-            return f"{self.player_id} picked up a {self.item_name}"
+            return f"{who} picked up a {self.item_name} on {self.place}"
         if self.action == "mine":
-            return f"{self.player_id} mined {self.amount} {self.item_name}"
-        return (f"{self.player_id} completed the mission {self.item_name}: "
+            return f"{who} mined {self.amount} {self.item_name} on {self.place}"
+        if self.action == "fly":
+            return f"{who} flew from {self.item_name} to {self.place}"
+        if self.action == "ready":
+            return (f"{who} finished gathering for the mission {self.item_name}: "
+                    "type mission to see its question")
+        return (f"{who} completed the mission {self.item_name}: "
                 "a new route is open for everybody")
 
 
 @dataclass(frozen=True)
 class News:
-    """The answer to "what happened here since event N?": the events, and the
-    newest event number anywhere, so the asker can move its counter on even
-    when nothing happened where it is. Read-only."""
+    """The answer to "what happened since event N?": the events, the newest
+    event number, so the asker can move its counter on, and the current
+    mission as it stands now, so a page can keep it up to date without
+    sending a command. Read-only."""
 
     events: tuple[WorldEvent, ...]
     latest: int
+    mission: ItemInfo | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.events, tuple) or not all(
@@ -142,6 +151,8 @@ class News:
             raise TypeError("events must be a tuple of WorldEvent")
         if isinstance(self.latest, bool) or not isinstance(self.latest, int) or self.latest < 0:
             raise ValueError("latest must be a whole number, 0 or more")
+        if self.mission is not None and not isinstance(self.mission, ItemInfo):
+            raise TypeError("mission must be an ItemInfo or None")
 
 
 class Response:

@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 
 from spaceknowledge.broker.broker import Broker
 from spaceknowledge.common.refusal import Refusal
+from spaceknowledge.common.messages import ItemInfo
 
 
 class Command(ABC):
@@ -51,6 +52,11 @@ class DropCommand(Command):
         if refusal is not None:
             return refusal.describe()
         return f"You drop the {self._target}."
+
+def mission_reply(mission: ItemInfo) -> str:
+    """How a mission is shown: a title line with its status, then its text.
+    The web page reads this shape, so it is written in one place only."""
+    return f"Mission: {mission.name} ({mission.item_id})\n{mission.description}"
 
 
 class MineCommand(Command):
@@ -147,7 +153,7 @@ class MissionCommand(Command):
         result = broker.mission(player_id)
         if isinstance(result, Refusal):
             return result.describe()
-        return f"Mission: {result.name} ({result.item_id})\n{result.description}"
+        return mission_reply(result)
 
 
 class AnswerCommand(Command):

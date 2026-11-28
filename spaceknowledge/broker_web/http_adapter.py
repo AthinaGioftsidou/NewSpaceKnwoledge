@@ -19,6 +19,7 @@ from spaceknowledge.app.admin_service import AdminService
 from spaceknowledge.broker_web.admin_routes import AdminRoutes
 
 from spaceknowledge.app.front import Front
+from spaceknowledge.broker.command import mission_reply
 from spaceknowledge.common.refusal import Refusal
 from spaceknowledge.broker_web.http_protocol import (
     MAX_BODY,
@@ -217,7 +218,8 @@ class _Handler(BaseHTTPRequestHandler):
         if isinstance(result, Refusal):
             raise HttpProblem(401, result)
         events = [{"seq": event.seq, "text": scrub(event.describe())} for event in result.events]
-        return 200, {"ok": True, "events": events, "latest": result.latest}
+        mission = scrub(mission_reply(result.mission)) if result.mission is not None else None
+        return 200, {"ok": True, "events": events, "latest": result.latest, "mission": mission}
 
     def _send(self, status: int, body: dict[str, Any], request_id: str) -> None:
         data = json.dumps(body).encode("utf-8")

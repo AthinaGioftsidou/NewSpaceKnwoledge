@@ -157,6 +157,9 @@ async function checkNews() {
     return;
   }
   if (!result.data.ok || !Array.isArray(result.data.events)) return;
+  // The mission comes with every answer, so the side panel follows what the
+  // other players do (their mining counts too) without sending a command.
+  if (typeof result.data.mission === "string") showMission(result.data.mission);
   const first = lastEvent < 0;
   lastEvent = Math.max(lastEvent, result.data.latest || 0);
   if (first || result.data.events.length === 0) return;

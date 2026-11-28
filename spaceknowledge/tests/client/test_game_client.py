@@ -35,7 +35,7 @@ class TestGameClient(unittest.TestCase):
         _, latest = self.client.news(bob, 0)
         self.client.command(ada, "drop torch")
         texts, newer = self.client.news(bob, latest)
-        self.assertEqual(["ada dropped a torch"], texts)
+        self.assertEqual(["ada dropped a torch on Earth"], texts)
         self.assertEqual(([], newer), self.client.news(bob, newer))     # nothing new since
 
     def test_nothing_is_sent_for_a_bad_number(self):

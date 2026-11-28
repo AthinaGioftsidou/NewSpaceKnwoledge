@@ -3,10 +3,12 @@
 import time
 
 from spaceknowledge.common.item_cycle import PICK, ItemCycle
-from spaceknowledge.common.messages import EVERYWHERE, ItemInfo, Request, Response, WorldEvent
+from spaceknowledge.common.messages import ItemInfo, Request, Response, WorldEvent
 from spaceknowledge.common.refusal import Refusal
 from spaceknowledge.universe.deposits import Deposits
-from spaceknowledge.universe.missions import COMPLETE, Mission, MissionBook, MissionError
+from spaceknowledge.universe.missions import (
+    COLLECTING, COMPLETE, QUESTION, Mission, MissionBook, MissionError,
+)
 from spaceknowledge.universe.universe_repository import (
     CorruptStateError,
     InMemoryUniverseRepository,
@@ -41,8 +43,9 @@ class Universe:
     State is loaded from the repository at start and saved after every request
     it decides, so a restart picks up where it stopped.
 
-    It is also the SUBJECT of the Observer pattern: every drop, pick, mining
-    and finished mission it decides is sent to each subscribed WorldObserver. Its own EventFeed is
+    It is also the SUBJECT of the Observer pattern: every drop, pick, mining,
+    flight, mission ready for its question and finished mission it decides is
+    sent to each subscribed WorldObserver. Its own EventFeed is
     always subscribed, and answers the "news" question. Events are numbered
     from the time the Universe starts (in milliseconds), so a number is never
     reused after a restart; `first_event` fixes the first number for tests.
@@ -115,7 +118,7 @@ class Universe:
         self._save()
 
     def subscribe(self, observer: WorldObserver) -> None:
-        """Start telling `observer` about every drop, pick, mining and mission."""
+        """Start telling `observer` about everything players do in the world."""
         if not isinstance(observer, WorldObserver):
             raise TypeError(f"observer must be a WorldObserver, not {type(observer).__name__}")
         if observer not in self._observers:
@@ -235,8 +238,7 @@ class Universe:
         self._ground.setdefault(destination.destination_id, {})[request.item_id] = ItemCycle(
             request.item_id, PICK
         )
-        self._publish(destination.destination_id, request.player_id, "drop",
-                      request.display_name)
+        self._publish(destination.name, request.player_id, "drop", request.display_name)
         return Response(request.op_id)
 
     def _look(self, request: Request) -> Response:
@@ -277,6 +279,7 @@ class Universe:
                 "complete what opens it, or fly somewhere else",
             )
         self._locations[request.player_id] = target.destination_id
+        self._publish(target.name, request.player_id, "fly", here.name)
         return Response(request.op_id, items=(self._place(target),))
 
     def _pick(self, request: Request) -> Response:
@@ -312,22 +315,24 @@ class Universe:
         lying = self._dropped.get(destination.destination_id, [])
         if item.item_id in lying:
             lying.remove(item.item_id)
-        self._publish(destination.destination_id, request.player_id, "pick", item.name)
+        self._publish(destination.name, request.player_id, "pick", item.name)
         return Response(request.op_id, items=(self._info(item),))
 
     
     def _news(self, request: Request) -> Response:
-        """What other players did here since event number `item_id`. Changes
-        nothing. The number is the last one the player has already seen."""
-        destination = self._destination_of(request)
-        if destination is None:
+        """What other players did since event number `item_id`, and the
+        current mission as it stands now. Changes nothing. The number is the
+        last one the player has already seen."""
+        if self._locations.get(request.player_id) is None:
             return self._unknown_player(request)
         cursor = request.item_id
         if not (cursor.isascii() and cursor.isdigit() and len(cursor) <= 18):
             return self._refuse(request, "the news number is not a whole number",
                                 "send the number of the last event you have seen, or 0")
-        events = self._feed.since(int(cursor), destination.destination_id, request.player_id)
-        return Response(request.op_id, events=events, latest=self._next_event - 1)
+        events = self._feed.since(int(cursor), request.player_id)
+        mission = self._missions.current()
+        items = (self._mission_info(mission),) if mission is not None else ()
+        return Response(request.op_id, items=items, events=events, latest=self._next_event - 1)
 
     def _mine(self, request: Request) -> Response:
         destination = self._destination_of(request)
@@ -347,12 +352,18 @@ class Universe:
                 f"and you asked for {request.amount}",
                 f"ask for {left} or fewer",
             )
+        self._deposits.remove(destination.destination_id, request.item_id, request.amount)
+        # The Universe saw the mining itself, so it counts it for the mission.
+        mission = self._missions.current()
+        before = self._missions.status(mission.mission_id) if mission is not None else None
         self._missions.record_mining(
             destination.destination_id, request.item_id, request.amount
         )
-        self._deposits.remove(destination.destination_id, request.item_id, request.amount)
-        self._publish(destination.destination_id, request.player_id, "mine",
+        self._publish(destination.name, request.player_id, "mine",
                       request.item_id, request.amount)
+        if before == COLLECTING and self._missions.status(mission.mission_id) == QUESTION:
+            # This mining gathered the last of it: the question is waiting now.
+            self._publish(destination.name, request.player_id, "ready", mission.title)
         return Response(request.op_id)
 
     def _mission_info(self, mission: Mission) -> ItemInfo:
@@ -390,7 +401,9 @@ class Universe:
             return self._refuse(request, "that is not the answer", f"think again: {mission.hint}")
         self._open_way(mission)
         # A new route is open for everybody, so everybody hears about it.
-        self._publish(EVERYWHERE, request.player_id, "mission", mission.title)
+                # A new route is open for everybody, so everybody hears about it.
+        self._publish(self._world.destination(mission.opens_from).name, request.player_id,
+                      "mission", mission.title)
         return Response(request.op_id, items=(self._mission_info(mission),))
 
     def _open_way(self, mission: Mission) -> None:
